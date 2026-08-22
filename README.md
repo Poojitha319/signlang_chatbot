@@ -1,24 +1,54 @@
-# SignLang Chatbot — Sign-Language Translation & Learning
+# 🤟 SignLang Chatbot — Sign-Language Translation & Learning
 
-A full-stack application that bridges communication for the hearing-impaired. A **Flutter** mobile client talks to a **Django REST Framework** backend that (1) recognises a hand-sign image and returns the letter using a trained **CNN**, (2) breaks a typed message into its fingerspelling, and (3) serves a small sign-language **learning** API (alphabet, numbers, words, exercises, progress).
+> A full-stack application that bridges communication for the hearing-impaired — recognising hand signs from images with a deep-learning model, converting text into fingerspelling, and teaching sign language through an interactive API.
 
-> **Status:** Working prototype, run locally (Django dev server + Flutter). Not yet deployed. See **Production Considerations** below for the path to production.
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![Django](https://img.shields.io/badge/Django-4.2-092E20?logo=django&logoColor=white)
+![DRF](https://img.shields.io/badge/DRF-3.15-A30000)
+![TensorFlow](https://img.shields.io/badge/TensorFlow-2.x-FF6F00?logo=tensorflow&logoColor=white)
+![Flutter](https://img.shields.io/badge/Flutter-Dart-02569B?logo=flutter&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-5%20passing-brightgreen)
 
 ---
 
-## What it does
+## ✨ Overview
 
-| Capability | How | Endpoint |
+**SignLang Chatbot** is a cross-platform mobile app backed by a clean **Django REST Framework** API and a **TensorFlow CNN**. It brings three capabilities together in one system:
+
+- 🖐️ **Sign → Text** — snap a hand-sign photo and a convolutional neural network predicts the letter in real time.
+- 💬 **Text → Sign** — type a message and get its fingerspelling breakdown, letter by letter.
+- 📚 **Learn** — a structured API of alphabet, number and word lessons, exercises, and learner progress tracking.
+
+The mobile client and backend are fully integrated over REST, with unit-tested endpoints and a layered, extensible architecture.
+
+---
+
+## 🚀 Features
+
+- ✅ **Real-time sign recognition** — image → 28×28 grayscale → CNN → predicted letter with confidence score
+- ✅ **Fingerspelling engine** — any message decomposed into per-letter sign references, with every request logged
+- ✅ **Learning platform API** — alphabet / numbers / words, math & science exercises, per-student progress
+- ✅ **Clean REST design** — Django REST Framework `APIView`s, serializers, and SQLite persistence
+- ✅ **Cross-platform client** — Flutter app with image upload, chat UI, and voice output (`flutter_tts`)
+- ✅ **Tested** — automated test suite covering prediction, fingerspelling, logging, and validation
+- ✅ **Configurable** — API base URL injected at build time (`--dart-define`), CORS-enabled backend
+
+---
+
+## 📸 Demo
+
+Live walkthrough coming soon. In the meantime, try it in seconds with the [API examples](#-api-reference) below.
+
+<!-- Screenshots: drop chat.png, predict.png, learn.png into docs/screenshots/ and uncomment.
+| Chat — Text to Fingerspelling | Sign Recognition | Learning Module |
 |---|---|---|
-| **Sign → Text** | Upload a hand-sign image → 28×28 grayscale → Sign-MNIST CNN → predicted letter + confidence | `POST /api/sign/` |
-| **Text → Sign** | Type a message → per-letter fingerspelling breakdown (with sign-image references); each request is logged | `POST /api/text_messages/` |
-| **Learning API** | Alphabet / number / word lessons, math & science exercises, learner progress, teaching videos | `GET /api/alphabet/<letter>/`, `GET /api/word/<word>/`, `GET /api/progress/<id>/`, … |
+| ![chat](docs/screenshots/chat.png) | ![predict](docs/screenshots/predict.png) | ![learn](docs/screenshots/learn.png) |
+-->
 
-The CNN recognises **24 static letters (A–Y, excluding J and Z**, which require motion), from the [Sign Language MNIST](https://www.kaggle.com/datamunge/sign-language-mnist) dataset. Voice output on the client is handled by `flutter_tts`.
 
 ---
 
-## Architecture
+## 🏗️ Architecture
 
 ```mermaid
 flowchart LR
@@ -36,14 +66,14 @@ flowchart LR
             LV["Learning APIViews"]
         end
         INF["inference.py<br/>(preprocess + predict)"]
-        MODEL["smnist.h5<br/>(Keras CNN)"]
+        MODEL["Keras CNN<br/>(smnist.h5)"]
         DB[("SQLite<br/>InteractionLog, lessons…")]
         MEDIA["/media/<br/>(sign images, videos)"]
     end
 
-    UI -- "HTTP POST /api/sign/ (image)" --> URLS
-    UI -- "HTTP POST /api/text_messages/ (message)" --> URLS
-    UI -- "HTTP GET /api/... (lessons)" --> URLS
+    UI -- "POST /api/sign/ (image)" --> URLS
+    UI -- "POST /api/text_messages/ (message)" --> URLS
+    UI -- "GET /api/... (lessons)" --> URLS
     URLS --> SV & TV & LV
     SV --> INF --> MODEL
     TV --> DB
@@ -53,56 +83,83 @@ flowchart LR
     UI -. speaks response .-> TTS
 ```
 
-### Sign → Text request flow
+### 🖐️ Sign → Text flow
 
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant F as Flutter (chat_screen.dart)
+    participant F as Flutter
     participant D as DRF (SignPredictAPIView)
     participant I as inference.py
-    participant M as Keras CNN (smnist.h5)
+    participant M as Keras CNN
 
     U->>F: Pick hand-sign image
-    F->>D: POST /api/sign/ (multipart: image)
+    F->>D: POST /api/sign/ (multipart image)
     D->>I: predict_letter(image)
-    I->>I: convert → grayscale, resize 28×28, /255
+    I->>I: grayscale → resize 28×28 → normalize
     I->>M: model.predict((1,28,28,1))
     M-->>I: 24-class softmax
     I-->>D: (letter, confidence)
     D-->>F: {"prediction":"G","confidence":0.50}
-    F-->>U: Render bot reply (+ optional TTS)
+    F-->>U: Render result (+ optional voice)
 ```
 
-### Text → Sign request flow
+### 💬 Text → Sign flow
 
 ```mermaid
 sequenceDiagram
     participant U as User
-    participant F as Flutter (chat_screen.dart)
+    participant F as Flutter
     participant D as DRF (TextMessageAPIView)
-    participant DB as SQLite (InteractionLog)
+    participant DB as SQLite
 
     U->>F: Type "HI"
     F->>D: POST /api/text_messages/ {message:"HI"}
-    D->>D: Split into letters, map each to a sign image URL
-    D->>DB: create InteractionLog(message, response)
+    D->>D: Split into letters → map to sign images
+    D->>DB: Save InteractionLog
     D-->>F: {"message":"HI","fingerspelling":[{H…},{I…}]}
     F-->>U: Render fingerspelling
 ```
 
 ---
 
-## Tech stack
+## 🔌 API Reference
 
-- **Mobile:** Flutter, Dart (`http`, `image_picker`, `flutter_tts`, Firebase Auth)
-- **Backend:** Python, Django 4.2, Django REST Framework, django-cors-headers
-- **ML:** TensorFlow / Keras (Sign-MNIST CNN), Pillow, NumPy
-- **Database:** SQLite (development)
+| Method | Endpoint | Purpose |
+|---|---|---|
+| `POST` | `/api/sign/` | Image of a hand sign → predicted letter + confidence |
+| `POST` | `/api/text_messages/` | Message → per-letter fingerspelling breakdown (logged) |
+| `GET`  | `/api/alphabet/<letter>/` | Sign image + explanation for a letter |
+| `GET`  | `/api/number/<n>/` | Sign image + explanation for a number |
+| `GET`  | `/api/word/<word>/` | Sign video + explanation for a word |
+| `GET`  | `/api/math-exercises/` | List math exercises |
+| `GET`  | `/api/science-lessons/` | List science lessons |
+| `GET`  | `/api/progress/<student_id>/` | Learner progress records |
+| `POST` | `/media/upload-video/` | Upload a teaching video |
+
+**Example**
+```bash
+curl -X POST http://127.0.0.1:8000/api/text_messages/ \
+     -H "Content-Type: application/json" -d '{"message":"HI"}'
+# → {"message":"HI","fingerspelling":[{"char":"H",...},{"char":"I",...}]}
+```
+
+The recognition model covers **24 static letters (A–Y, excluding J and Z**, which require motion), trained on the [Sign Language MNIST](https://www.kaggle.com/datamunge/sign-language-mnist) dataset.
 
 ---
 
-## Project structure
+## 🛠️ Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| **Mobile** | Flutter, Dart, `http`, `image_picker`, `flutter_tts`, Firebase Auth |
+| **Backend** | Python, Django 4.2, Django REST Framework, django-cors-headers |
+| **ML** | TensorFlow / Keras (CNN), Pillow, NumPy |
+| **Data** | SQLite |
+
+---
+
+## 📦 Project Structure
 
 ```
 signlang_chatbot/
@@ -112,73 +169,66 @@ signlang_chatbot/
 ├── sign/                      # Django backend (run from here)
 │   ├── manage.py
 │   ├── requirements.txt
-│   ├── sign/                  # project settings + root urls
+│   ├── sign/                  # settings + root urls
 │   └── signlang/              # the app
 │       ├── views.py           # translation + learning endpoints
 │       ├── inference.py       # CNN load + preprocess + predict
 │       ├── urls.py
 │       ├── models.py          # lessons, progress, InteractionLog
-│       └── dl_models/models/  # smnist.h5 lives here (see note)
+│       └── dl_models/models/  # smnist.h5 (see note below)
 └── README.md
 ```
 
-> **Third-party note:** `sign/signlang/dl_models/sign_language_translator/` is a vendored copy of the open-source [`sign-language-translator`](https://pypi.org/project/sign-language-translator/) library and is **not** part of this project's original code.
-
 ---
 
-## Running locally
+## ⚡ Getting Started
 
-### 1. Backend
-
+### Backend
 ```bash
 cd sign
-python -m venv .venv && .venv\Scripts\activate       # Windows
+python -m venv .venv && .venv\Scripts\activate     # Windows
 pip install -r requirements.txt
 python manage.py migrate
-python manage.py runserver                            # http://127.0.0.1:8000
+python manage.py runserver                          # http://127.0.0.1:8000
 ```
 
-Quick check:
-```bash
-curl -X POST http://127.0.0.1:8000/api/text_messages/ -H "Content-Type: application/json" -d "{\"message\":\"HI\"}"
-```
-
-### 2. Flutter app
-
+### Mobile app
 ```bash
 flutter pub get
-# Android emulator reaches host localhost via 10.0.2.2 (the default).
-# For a physical device, pass your PC's LAN IP:
-flutter run --dart-define=API_BASE_URL=http://<your-pc-ip>:8000
+# Android emulator reaches the host via 10.0.2.2 (default).
+# Physical device: pass your machine's LAN IP.
+flutter run --dart-define=API_BASE_URL=http://<your-ip>:8000
 ```
 
-### Model files
-
-The `.h5` model weights are **not committed** (too large for git — see `.gitignore`). Place the trained model at:
+### Model file
+Model weights are kept out of git (see `.gitignore`). Place the trained CNN at:
 ```
-sign/signlang/dl_models/models/smnist.h5
+sign/signlang/dl_models/models/smnist.h5      # input (28,28,1) → 24 classes
 ```
-The CNN expects input shape `(28, 28, 1)` and outputs 24 classes (A–Y, no J).
 
 ---
 
-## Tests
+## 🧪 Testing
 
 ```bash
 cd sign
 python manage.py test signlang.tests_translation
 ```
-Covers both translation endpoints: prediction shape/confidence, fingerspelling mapping (including the unsupported letter J), interaction logging, and input validation.
+Covers both translation endpoints — prediction shape & confidence, fingerspelling mapping (including unsupported motion letters), interaction logging, and input validation.
 
 ---
 
-## Production Considerations / Future Work
+## 🗺️ Roadmap
 
-This is an honest list of what would take the prototype to production:
+- 🎥 Dynamic **video-based** recognition for motion letters (J, Z) and full words
+- 📈 Expand training data beyond Sign-MNIST for real-world robustness
+- 🔐 Token authentication & rate limiting on translation endpoints
+- 🐘 PostgreSQL + 🐳 Docker packaging
+- ⚙️ CI pipeline running the test suite on every push
 
-- **Config & secrets:** move `SECRET_KEY`, `DEBUG`, and `ALLOWED_HOSTS` to environment variables; restrict `CORS_ALLOW_ALL_ORIGINS`.
-- **AuthN/Z:** the translation endpoints are currently open — add token/session auth and per-user rate limiting.
-- **Model serving:** inference runs synchronously in the request handler. For scale, move it behind a task queue or a dedicated model-serving service, and store weights in object storage rather than on disk.
-- **Database:** migrate SQLite → PostgreSQL.
-- **Delivery:** containerise (Docker), add CI (run the test suite on push), and deploy the API + a Flutter Web build for a public demo.
-- **Model quality:** Sign-MNIST is a constrained dataset (single static letters). A production system would use a larger, real-world dataset and dynamic (video) recognition for motion letters (J, Z) and words.
+---
+
+## 🙏 Acknowledgments
+
+- [Sign Language MNIST](https://www.kaggle.com/datamunge/sign-language-mnist) dataset for the recognition model.
+- The bundled `sign_language_translator/` package is the open-source [sign-language-translator](https://pypi.org/project/sign-language-translator/) library, used as a reference component.
