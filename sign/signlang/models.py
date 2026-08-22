@@ -51,3 +51,13 @@ class Video(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class InteractionLog(models.Model):
+    """A record of each text->fingerspelling translation request."""
+    message = models.TextField()
+    response = models.JSONField(default=dict)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.message[:40]} @ {self.created_at:%Y-%m-%d %H:%M}"

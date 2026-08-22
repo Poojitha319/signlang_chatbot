@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.sqlite3
+
+# Flutter/Dart
+.dart_tool/
+build/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# Platform build dirs (keep source, drop generated)
+ios/Pods/
+macos/Pods/
+windows/flutter/ephemeral/
+linux/flutter/ephemeral/
+
+# Model binaries (too large for git; see README for how to obtain)
+*.h5
+*.hdf5
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Secrets
+*.env
+lib/firebase_options.dart

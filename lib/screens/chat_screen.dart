@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:image_picker/image_picker.dart';
 import 'message.dart';
 import 'package:chatbot/widgets/profile.dart';
+import '../config.dart';
 
 class ChatScreen extends StatefulWidget {
   @override
@@ -26,7 +27,7 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _sendTextMessageToApi(String text) async {
-    final apiUrl = Uri.parse('http://127.0.0.1:8000/api/text_messages/');
+    final apiUrl = Uri.parse('$kApiBaseUrl/api/text_messages/');
     final response = await http.post(apiUrl, body: {'message': text});
 
     if (response.statusCode == 200) {
@@ -47,7 +48,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
     if (pickedFile != null) {
       final imageFile = File(pickedFile.path);
-      final apiUrl = Uri.parse('http://127.0.0.1:8000/api/sign/');
+      final apiUrl = Uri.parse('$kApiBaseUrl/api/sign/');
 
       final request = http.MultipartRequest('POST', apiUrl)
         ..files.add(await http.MultipartFile.fromPath('image', imageFile.path));

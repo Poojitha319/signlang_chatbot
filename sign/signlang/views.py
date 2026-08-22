@@ -1,9 +1,14 @@
 from django.shortcuts import render
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from .models import Alphabet, Number, Word, MathExercise, ScienceLesson, LearningProgress, Video
+from .models import Alphabet, Number, Word, MathExercise, ScienceLesson, LearningProgress, Video, InteractionLog
 from .serializers import VideoSerializer
 from rest_framework import status
+from PIL import Image
+from .inference import predict_letter
+
+# Letters the Sign-MNIST model can recognise (A-Y, no J, no Z).
+SUPPORTED_LETTERS = set("ABCDEFGHIKLMNOPQRSTUVWXY")
 
 # Alphabet and Number interpretation
 class AlphabetAPIView(APIView):
@@ -89,3 +94,39 @@ class VideoDetailView(APIView):
             return Response(serializer.data)
         except Video.DoesNotExist:
             return Response({'error': 'Video not found'}, status=404)
+
+
+# --- Translation endpoints (used by the Flutter chat client) ---
+
+class SignPredictAPIView(APIView):
+    """POST an image of a hand sign -> predicted ASL letter + confidence."""
+    def post(self, request):
+        upload = request.FILES.get('image')
+        if upload is None:
+            return Response({'error': 'no image provided'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            image = Image.open(upload)
+        except Exception:
+            return Response({'error': 'invalid image'}, status=status.HTTP_400_BAD_REQUEST)
+        letter, confidence = predict_letter(image)
+        return Response({'prediction': letter, 'confidence': round(confidence, 4)})
+
+
+class TextMessageAPIView(APIView):
+    """POST {message} -> per-letter fingerspelling breakdown; logs the interaction."""
+    def post(self, request):
+        message = (request.data.get('message') or '').strip()
+        if not message:
+            return Response({'error': 'message is required'}, status=status.HTTP_400_BAD_REQUEST)
+        fingerspelling = []
+        for ch in message.upper():
+            if ch.isalpha():
+                supported = ch in SUPPORTED_LETTERS
+                fingerspelling.append({
+                    'char': ch,
+                    'sign_image_url': f'/media/sign_language/alphabet/{ch}.png' if supported else None,
+                    'unsupported': not supported,
+                })
+        body = {'message': message, 'fingerspelling': fingerspelling}
+        InteractionLog.objects.create(message=message, response=body)
+        return Response(body)

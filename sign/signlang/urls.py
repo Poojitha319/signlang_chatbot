@@ -1,7 +1,15 @@
 from django.urls import path
-from .views import AlphabetAPIView, NumberAPIView, WordAPIView, MathExerciseAPIView, ScienceLessonAPIView, LearningProgressAPIView,VideoUploadView,VideoListView,VideoDetailView
+from .views import (
+    AlphabetAPIView, NumberAPIView, WordAPIView, MathExerciseAPIView,
+    ScienceLessonAPIView, LearningProgressAPIView, VideoUploadView,
+    VideoListView, VideoDetailView, SignPredictAPIView, TextMessageAPIView,
+)
 
 urlpatterns = [
+    # Translation (Flutter chat client)
+    path('api/sign/', SignPredictAPIView.as_view(), name='sign_predict'),
+    path('api/text_messages/', TextMessageAPIView.as_view(), name='text_messages'),
+    # Learning platform
     path('api/alphabet/<str:letter>/', AlphabetAPIView.as_view(), name='alphabet'),
     path('api/number/<int:number>/', NumberAPIView.as_view(), name='number'),
     path('api/word/<str:word>/', WordAPIView.as_view(), name='word'),
