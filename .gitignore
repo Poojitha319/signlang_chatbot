@@ -29,3 +29,5 @@ linux/flutter/ephemeral/
 # Secrets
 *.env
 lib/firebase_options.dart
+.gradle/
+*.iml
